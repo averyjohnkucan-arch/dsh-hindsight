@@ -75,6 +75,17 @@ describe("git layout resolution", () => {
     }
   });
 
+  it("keeps workspaces under an empty .git marker in separate memory banks", () => {
+    mkdirSync(join(root, ".git"));
+    const first = join(root, "first-project");
+    const second = join(root, "second-project");
+    mkdirSync(first);
+    mkdirSync(second);
+    expect(probeGitLayout(first)).toEqual({ status: "absent" });
+    expect(deriveBankId({}, first)).toBe("coding-agent::first-project");
+    expect(deriveBankId({}, second)).toBe("coding-agent::second-project");
+  });
+
   it("does not mistake a `.git` file with no gitdir pointer for a repository", () => {
     const junk = mkdtempSync(join(tmpdir(), "hs-junk-"));
     try {

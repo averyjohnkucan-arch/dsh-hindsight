@@ -1,4 +1,5 @@
 import type { Stats } from "node:fs";
+import { basename } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 const lstatSync = vi.fn();
@@ -21,7 +22,7 @@ describe("transient probe failures", () => {
       .mockImplementationOnce(() => {
         throw transient("EAGAIN"); // spawn-pressure's filesystem twin — the #3950 condition
       })
-      .mockImplementation(() => ({ isDirectory: () => true }) as Stats);
+      .mockImplementation((path: string) => ({ isDirectory: () => basename(path) !== "HEAD" }) as Stats);
 
     const layout = probeGitLayout("/home/me/dev/myrepo-wt1");
     expect(layout.status).toBe("resolved");

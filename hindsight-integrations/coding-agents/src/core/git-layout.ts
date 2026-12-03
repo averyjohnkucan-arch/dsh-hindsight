@@ -122,7 +122,11 @@ function canonical(path: string): string {
 /** A resolved answer, or null when the layout points at a directory that is no longer there — a
  *  worktree whose administrative directory has been pruned. Naming THAT path would hand the bank
  *  the worktree's own name, the exact outcome this file exists to prevent, so the walk goes on. */
-function resolved(commonDir: string): GitLayout | null {
+function resolved(gitDir: string): GitLayout | null {
+  // Launchers sometimes create an empty .git directory as a discovery boundary. It must
+  // not cause every unrelated workspace beneath it to share the same memory bank.
+  if (entryKind(join(gitDir, "HEAD")) !== "file") return null;
+  const commonDir = commonDirOf(gitDir);
   if (entryKind(commonDir) !== "dir") return null;
   const canonicalDir = canonical(commonDir);
   return { status: "resolved", commonDir: canonicalDir, bare: isBare(canonicalDir) };
@@ -134,12 +138,12 @@ function probeOnce(directory: string): GitLayout {
     const dotGit = join(current, ".git");
     const kind = entryKind(dotGit);
     if (kind === "dir") {
-      const layout = resolved(commonDirOf(dotGit));
+      const layout = resolved(dotGit);
       if (layout) return layout;
     } else if (kind === "file") {
       const text = readTextOrNull(dotGit);
       const gitDir = text ? gitDirFromPointer(text, current) : null;
-      const layout = gitDir ? resolved(commonDirOf(gitDir)) : null;
+      const layout = gitDir ? resolved(gitDir) : null;
       if (layout) return layout;
     }
     if (looksLikeBareRepository(current)) {
