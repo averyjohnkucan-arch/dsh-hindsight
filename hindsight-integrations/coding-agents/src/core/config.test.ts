@@ -23,6 +23,34 @@ afterEach(() => {
   rmSync(root, { recursive: true, force: true });
 });
 
+describe("DeepSeek Harness large-model defaults", () => {
+  it("opens a local service with large recall and reflection budgets", () => {
+    const cfg = loadConfig({ path: globalCfg, harness: "dsh" });
+    expect(cfg).toMatchObject({
+      serverMode: "self-hosted", apiUrl: "http://127.0.0.1:8888",
+      autoInject: "recall", autoInjectEveryTurns: 4, pageSearchLimit: 12,
+      recallOptions: { budget: "high", max_tokens: 32768, types: ["world", "experience", "observation"] },
+      reflectBudget: "high", reflectMaxTokens: 16384,
+    });
+    expect(applyBankConfig(cfg, "project").cfg.disabled).toBe(false);
+  });
+
+  it("honours cloud access, user-selected limits and per-bank recall filters", () => {
+    writeJson(globalCfg, {
+      apiToken: "test", harnesses: { dsh: { autoReflect: false, reflectMaxTokens: 8192,
+        recallOptions: { max_tokens: 24000 } } },
+      banks: { project: { recallOptions: { types: ["world"] } } },
+    });
+    const cfg = applyBankConfig(loadConfig({ path: globalCfg, harness: "dsh" }), "project").cfg;
+    expect(cfg.apiUrl).toBe("https://api.hindsight.ai");
+    expect(cfg.disabled).toBe(false);
+    expect(cfg.autoInject).toBe("none");
+    expect(cfg.reflectMaxTokens).toBe(8192);
+    expect(cfg.recallOptions).toMatchObject({ budget: "high", max_tokens: 24000, types: ["world"] });
+    expect(resolveConfig({ harness: "pi" }).recallOptions).toEqual({});
+  });
+});
+
 describe("loadConfig layering", () => {
   it("missing files yield defaults", () => {
     const cfg = loadConfig({ path: join(root, "nope.json") });

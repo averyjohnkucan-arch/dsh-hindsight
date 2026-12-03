@@ -1,0 +1,27 @@
+# Optional overlay for a dedicated Qwen profile. Set QWEN_API_KEY=local for a keyless local server.
+- id: llm-pi-ai
+  config:
+    providers:
+      hindsight-qwen:
+        displayName: Qwen Flash Next
+        api: openai-completions
+        apiKeyEnv: QWEN_API_KEY
+        baseURL: !!js process.env.QWEN_BASE_URL || 'http://127.0.0.1:8000/v1'
+        reasoning: high
+        compat:
+          supportsDeveloperRole: false
+          maxTokensField: max_tokens
+          thinkingFormat: qwen-chat-template
+        models:
+          - id: !!js process.env.QWEN_MODEL || 'Qwen/Qwen3.8-Flash-Next'
+            name: Qwen3.8-Flash-Next
+            contextWindow: 262144
+            maxTokens: 32768
+            input: [text, image]
+            reasoningEfforts:
+              off:
+              high: high
+- id: agent-default-model
+  config:
+    provider: hindsight-qwen
+    model: !!js process.env.QWEN_MODEL || 'Qwen/Qwen3.8-Flash-Next'

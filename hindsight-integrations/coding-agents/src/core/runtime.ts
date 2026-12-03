@@ -127,6 +127,7 @@ export class RuntimeCore {
       pageTrigger: buildPageTrigger(this.cfg),
       reflectTimeoutMs: this.cfg.reflectToolTimeoutMs,
       reflectBudget: this.cfg.reflectBudget,
+      reflectMaxTokens: this.cfg.reflectMaxTokens,
       toolGuideExtra: this.cfg.toolGuideExtra,
       writeTools: this.cfg.writeTools,
       stampFor: () =>

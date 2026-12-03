@@ -994,7 +994,7 @@ export class HindsightClient {
    * tool (minutes, on a populated bank). This used to default to 120s, which silently overrode the
    * tool's configured window and aborted every high-budget synthesis mid-flight (#3590).
    */
-  async reflect(query: string, opts: { budget?: string; timeoutMs: number }): Promise<string> {
+  async reflect(query: string, opts: { budget?: string; timeoutMs: number; maxTokens?: number }): Promise<string> {
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), opts.timeoutMs);
     try {
@@ -1002,7 +1002,12 @@ export class HindsightClient {
         this.bankUrl("/reflect"),
         {
           method: "POST",
-          body: JSON.stringify({ query, budget: opts.budget ?? "high", ...this.tagFilter }),
+          body: JSON.stringify({
+            query,
+            budget: opts.budget ?? "high",
+            max_tokens: opts.maxTokens,
+            ...this.tagFilter,
+          }),
           signal: ctrl.signal,
         },
         opts.timeoutMs

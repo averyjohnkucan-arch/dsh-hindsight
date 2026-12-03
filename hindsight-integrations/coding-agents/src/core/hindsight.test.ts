@@ -839,6 +839,18 @@ describe("HindsightClient.recallObservations", () => {
       });
   });
 
+  it("transmits the requested large reflection answer budget to Hindsight", async () => {
+    const fetchMock = vi.fn(async (_url: string | URL | Request, _init?: RequestInit) =>
+      jsonResponse(200, { text: "answer" })
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    const client = new HindsightClient({ apiUrl: "http://x", bank: "project" });
+    await client.reflect("design decision", { budget: "high", maxTokens: 16384, timeoutMs: 5000 });
+    expect(JSON.parse(String(fetchMock.mock.calls[0][1]?.body))).toEqual({
+      query: "design decision", budget: "high", max_tokens: 16384,
+    });
+  });
+
   it("sends no tag filter on reflect without recallTags", async () => {
     const fetchMock = vi.fn(async (_url: string | URL | Request, _init?: RequestInit) =>
       jsonResponse(200, { text: "a" })

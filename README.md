@@ -19,6 +19,10 @@
 
 ---
 
+### DeepSeek Harness fork
+
+Install the prebuilt plugin and choose a DeepSeek Flash or Qwen Flash Next memory server preset. [Installation and model configuration](https://github.com/averyjohnkucan-arch/dsh-hindsight/tree/plugin)
+
 ## What is Hindsight?
 
 Hindsight™ is an agent memory system built to create smarter agents that learn over time. Most agent memory systems focus on recalling conversation history. Hindsight is focused on making agents that learn, not just remember.

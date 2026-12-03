@@ -149,6 +149,8 @@ export interface RawConfig {
    *  timeout. The automatic session-start reflect is NOT affected — it always uses "low" to fit
    *  its hook window. */
   reflectBudget?: "low" | "mid" | "high";
+  /** Maximum answer tokens requested by the interactive reflect tool. */
+  reflectMaxTokens?: number;
   /** What to inject on the session's first prompt (default "reflect"):
    *    "reflect" — one low-budget reflect synthesis (falls back to pages, then recall, on timeout/5xx)
    *    "pages"   — the pages matching the prompt by search (retrieval only, no LLM)
@@ -398,6 +400,7 @@ export interface Config {
   /** Positive integer, or undefined for no extra cap — see RawConfig.injectQueryMaxChars. */
   injectQueryMaxChars: number | undefined;
   reflectBudget: "low" | "mid" | "high";
+  reflectMaxTokens?: number;
   autoInject: AutoInject;
   autoInjectEveryTurns: number;
   writeTools: boolean;
@@ -677,7 +680,43 @@ function resolveAutoInject(raw: RawConfig): AutoInject {
 
 export const CLOUD_URL = "https://api.hindsight.ai";
 
+function recallOptionsFrom(value: unknown): Record<string, unknown> {
+  return value && typeof value === "object" && !Array.isArray(value)
+    ? { ...(value as Record<string, unknown>) }
+    : {};
+}
+
+/** Defaults for the fork's large-context Harness integration. File, environment and bank
+ * overrides still go through the ordinary resolver. An existing Hindsight Cloud key/URL
+ * keeps its normal routing. New local installs connect to the companion server. */
+function dshDefaults(raw: RawConfig): RawConfig {
+  const local =
+    !raw.apiUrl && (raw.serverMode === "self-hosted" || (!raw.serverMode && !raw.apiToken));
+  return {
+    ...(local ? { serverMode: "self-hosted" as const, apiUrl: "http://127.0.0.1:8888" } : {}),
+    ...(raw.autoReflect === undefined ? { autoInject: "recall" as const } : {}),
+    autoInjectEveryTurns: 4,
+    injectTimeoutMs: 30_000,
+    pageSearchLimit: 12,
+    reflectBudget: "high",
+    reflectToolTimeoutMs: 630_000,
+    reflectMaxTokens: 16_384,
+    // The fork is updated by DSH's plugin manager. The upstream updater targets its npm package.
+    autoUpdate: false,
+    // Upstream's optional repository survey calls Claude CLI. Keep DSH-only installations autonomous.
+    codebaseSurvey: false,
+    ...raw,
+    recallOptions: {
+      types: ["world", "experience", "observation"],
+      budget: "high",
+      max_tokens: 32_768,
+      ...recallOptionsFrom(raw.recallOptions),
+    },
+  };
+}
+
 export function resolveConfig(raw: RawConfig = {}): Config {
+  if (raw.harness === "dsh") raw = dshDefaults(raw);
   const serverMode = ["cloud", "self-hosted", "daemon"].includes(raw.serverMode as string)
     ? (raw.serverMode as "cloud" | "self-hosted" | "daemon")
     : "cloud";
@@ -728,18 +767,19 @@ export function resolveConfig(raw: RawConfig = {}): Config {
         ? Math.floor(raw.injectQueryMaxChars)
         : undefined,
     reflectBudget: resolveReflectBudget(raw),
+    reflectMaxTokens:
+      typeof raw.reflectMaxTokens === "number" &&
+      Number.isSafeInteger(raw.reflectMaxTokens) &&
+      raw.reflectMaxTokens > 0
+        ? raw.reflectMaxTokens
+        : undefined,
     autoInject: resolveAutoInject(raw),
     autoInjectEveryTurns: Math.max(0, Math.floor(raw.autoInjectEveryTurns || 0)),
     writeTools: raw.writeTools !== false,
     pageSearchLimit: raw.pageSearchLimit || DEFAULT_PAGE_SEARCH_LIMIT,
     // Same shape as retainMetadata: an object, or nothing. An array would spread into numeric
     // keys and reach the API as garbage, so it is rejected like any other non-object.
-    recallOptions:
-      raw.recallOptions &&
-      typeof raw.recallOptions === "object" &&
-      !Array.isArray(raw.recallOptions)
-        ? { ...raw.recallOptions }
-        : {},
+    recallOptions: recallOptionsFrom(raw.recallOptions),
     keepToolInputs: keptToolRules(raw.keepToolInputs),
     toolGuideExtra:
       typeof raw.toolGuideExtra === "string" && raw.toolGuideExtra.trim()
@@ -903,6 +943,7 @@ const ENV_KEYS = {
   injectTimeoutMs: "HINDSIGHT_INJECT_TIMEOUT_MS",
   injectQueryMaxChars: "HINDSIGHT_INJECT_QUERY_MAX_CHARS",
   reflectBudget: "HINDSIGHT_REFLECT_BUDGET",
+  reflectMaxTokens: "HINDSIGHT_REFLECT_MAX_TOKENS",
   autoInject: "HINDSIGHT_AUTO_INJECT",
   autoInjectEveryTurns: "HINDSIGHT_AUTO_INJECT_EVERY_TURNS",
   writeTools: "HINDSIGHT_WRITE_TOOLS",
@@ -962,6 +1003,7 @@ const ENV_NUMBERS = new Set<keyof RawConfig>([
   "maxParallelRetains",
   "reflectTimeoutMs",
   "reflectToolTimeoutMs",
+  "reflectMaxTokens",
   "injectTimeoutMs",
   "injectQueryMaxChars",
   "pageSearchLimit",
@@ -1131,7 +1173,10 @@ function overrideFields(section: object): Record<string, unknown> {
 /** Resolve just the fields present in `patch`, defaulting against the CURRENT cfg (not the global
  *  defaults) so an override only changes what it names. */
 function resolvePartial(cfg: Config, patch: RawConfig): Partial<Config> {
-  const full = resolveConfig(patch);
+  const full = resolveConfig({ ...patch, harness: cfg.harness });
+  if (cfg.harness === "dsh" && "recallOptions" in patch) {
+    full.recallOptions = { ...cfg.recallOptions, ...recallOptionsFrom(patch.recallOptions) };
+  }
   const out: Partial<Config> = {};
   for (const key of Object.keys(patch) as (keyof RawConfig)[]) {
     if (key in full)

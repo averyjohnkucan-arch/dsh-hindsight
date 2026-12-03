@@ -128,6 +128,7 @@ export function buildPageTools(
     reflectTimeoutMs?: number;
     /** Reflect budget for `hindsight_reflect` (cfg.reflectBudget, default "high"). */
     reflectBudget?: "low" | "mid" | "high";
+    reflectMaxTokens?: number;
     /** cfg.toolGuideExtra, added after the crediting note in the search tool's description. */
     toolGuideExtra?: string;
     /** cfg.writeTools: false leaves out the two tools that write to the bank (#6487). */
@@ -293,6 +294,7 @@ export function buildPageTools(
       handler: guarded(async ({ query }: { query: string }) =>
         client.reflect(query, {
           budget: opts.reflectBudget ?? "high",
+          ...(opts.reflectMaxTokens ? { maxTokens: opts.reflectMaxTokens } : {}),
           timeoutMs: opts.reflectTimeoutMs ?? DEFAULT_REFLECT_TOOL_TIMEOUT_MS,
         })
       ),
